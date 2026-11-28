@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Lock, X, CheckCircle2, ShieldCheck, KeyRound } from 'lucide-react';
+import { Lock, X, CheckCircle2, ShieldCheck, KeyRound, Mail, Send, ExternalLink } from 'lucide-react';
 import Input from './Input';
 import Button from './Button';
 import Alert from './Alert';
@@ -10,6 +10,14 @@ import { PREDEFINED_SECURITY_QUESTIONS } from '../../constants/securityQuestions
 
 const ChangePasswordModal = ({ isOpen, onClose, onSuccess }) => {
   const { user } = useAuth();
+
+  // Tab State: 'email' (Send Reset Link to Email) vs 'questions' (Answer Security Questions)
+  const [activeTab, setActiveTab] = useState('email');
+
+  // Email Reset State
+  const [emailLoading, setEmailLoading] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+  const [emailSuccessMsg, setEmailSuccessMsg] = useState('');
 
   // Password fields
   const [newPassword, setNewPassword] = useState('');
@@ -193,6 +201,34 @@ const ChangePasswordModal = ({ isOpen, onClose, onSuccess }) => {
     }
   };
 
+  const handleSendResetLink = async () => {
+    const email = user?.email;
+    if (!email) {
+      setError('No registered email found for this account.');
+      return;
+    }
+
+    try {
+      setEmailLoading(true);
+      setError('');
+      const res = await authService.forgotPassword(email);
+      if (res.success) {
+        setEmailSent(true);
+        setEmailSuccessMsg(res.message || 'Password reset link sent to your college email.');
+      } else {
+        setError(res.message || 'Failed to dispatch password reset email.');
+      }
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          'Failed to send password reset email. Please try again.'
+      );
+    } finally {
+      setEmailLoading(false);
+    }
+  };
+
   const handleClose = () => {
     setNewPassword('');
     setConfirmPassword('');
@@ -200,6 +236,10 @@ const ChangePasswordModal = ({ isOpen, onClose, onSuccess }) => {
     setFieldErrors({});
     setError('');
     setSuccess(false);
+    setEmailSent(false);
+    setEmailLoading(false);
+    setEmailSuccessMsg('');
+    setActiveTab('email');
     onClose();
   };
 
@@ -216,9 +256,7 @@ const ChangePasswordModal = ({ isOpen, onClose, onSuccess }) => {
             <div>
               <h3 className="text-sm font-bold text-[#172554]">Change Password</h3>
               <p className="text-[11px] text-[#64748B]">
-                {hasQuestions
-                  ? 'Verify your identity by answering your security questions'
-                  : 'Set up your security questions and update your password'}
+                Receive a reset link in Outlook or verify with security questions
               </p>
             </div>
           </div>
@@ -241,12 +279,144 @@ const ChangePasswordModal = ({ isOpen, onClose, onSuccess }) => {
               Your security answers were verified and your password has been securely updated.
             </p>
           </div>
-        ) : loadingQuestions ? (
-          <div className="py-12">
-            <LoadingSpinner text="Retrieving security questions..." />
-          </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-4 space-y-4" autoComplete="off">
+          <>
+            {/* Recovery Method Tabs */}
+            <div className="flex border-b border-[#DBEAFE] mt-3">
+              <button
+                type="button"
+                onClick={() => { setActiveTab('email'); setError(''); }}
+                className={`flex-1 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 border-b-2 transition-colors cursor-pointer ${
+                  activeTab === 'email'
+                    ? 'border-[#2563EB] text-[#2563EB] bg-[#EFF6FF]/50'
+                    : 'border-transparent text-[#64748B] hover:text-[#172554]'
+                }`}
+              >
+                <Mail className="w-3.5 h-3.5" />
+                Send Reset Link to Email
+              </button>
+              <button
+                type="button"
+                onClick={() => { setActiveTab('questions'); setError(''); }}
+                className={`flex-1 py-2 text-xs font-semibold flex items-center justify-center gap-1.5 border-b-2 transition-colors cursor-pointer ${
+                  activeTab === 'questions'
+                    ? 'border-[#2563EB] text-[#2563EB] bg-[#EFF6FF]/50'
+                    : 'border-transparent text-[#64748B] hover:text-[#172554]'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Security Questions
+              </button>
+            </div>
+
+        {/* TAB 1: SEND RESET LINK TO EMAIL */}
+        {activeTab === 'email' && !success && (
+          <div className="mt-4 space-y-4">
+            {error && (
+              <Alert
+                type="error"
+                message={error}
+                onClose={() => setError('')}
+                className="text-xs"
+              />
+            )}
+
+            {emailSent ? (
+              <div className="py-6 text-center space-y-3">
+                <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                </div>
+                <h4 className="text-sm font-bold text-[#172554]">Password Reset Link Sent!</h4>
+                <p className="text-xs text-[#64748B] max-w-sm mx-auto leading-relaxed">
+                  We have dispatched an official password reset link directly to your registered college email:
+                </p>
+                <div className="inline-block px-3 py-1.5 bg-[#EFF6FF] border border-[#DBEAFE] rounded-lg text-xs font-mono font-bold text-[#172554]">
+                  {user?.email}
+                </div>
+
+                <div className="p-3 bg-[#F0FDF4] border border-[#BBF7D0] rounded-xl text-left text-xs text-[#166534] space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <Mail className="w-4 h-4 text-[#16A34A]" />
+                    <span>Check Your Microsoft Outlook Inbox</span>
+                  </div>
+                  <p className="text-[11px] text-[#15803D]">
+                    Click the "Reset Password" button inside the email to set your new password. The link is valid for <strong>60 minutes</strong>.
+                  </p>
+                </div>
+
+                <div className="pt-2 flex items-center justify-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleClose}
+                  >
+                    Close
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={handleSendResetLink}
+                    isLoading={emailLoading}
+                    icon={Send}
+                  >
+                    {emailLoading ? 'Resending Link...' : 'Resend Email'}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4 py-1">
+                <div className="p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <Mail className="w-4 h-4 text-[#2563EB]" />
+                    <h4 className="text-xs font-bold text-[#172554]">
+                      Fast Password Reset via Email
+                    </h4>
+                  </div>
+                  <p className="text-xs text-[#64748B] leading-relaxed">
+                    Click the button below to receive an official, one-click password reset link directly in your college Outlook mailbox.
+                  </p>
+                  <div className="p-2.5 bg-white border border-[#DBEAFE] rounded-lg text-xs flex items-center justify-between">
+                    <span className="text-[#64748B]">Registered Email:</span>
+                    <span className="font-mono font-bold text-[#172554]">{user?.email || 'Your Registered College Email'}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleClose}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={handleSendResetLink}
+                    isLoading={emailLoading}
+                    icon={Send}
+                    className="bg-[#2563EB] hover:bg-[#1D4ED8]"
+                  >
+                    {emailLoading ? 'Sending Link...' : 'Send Reset Link to My Email'}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: SECURITY QUESTIONS */}
+        {activeTab === 'questions' && (
+          loadingQuestions ? (
+            <div className="py-12">
+              <LoadingSpinner text="Retrieving security questions..." />
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="mt-4 space-y-4" autoComplete="off">
             {error && (
               <Alert
                 type="error"
@@ -422,7 +592,10 @@ const ChangePasswordModal = ({ isOpen, onClose, onSuccess }) => {
               </Button>
             </div>
           </form>
-        )}
+        )
+      )}
+    </>
+  )}
       </div>
     </div>
   );
