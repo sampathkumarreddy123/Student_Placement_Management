@@ -824,22 +824,31 @@ export const verifySecurityQuestions = async (req, res, next) => {
 // @access  Public
 export const forgotPassword = async (req, res, next) => {
   try {
-    const { email } = req.body;
-    if (!email || !email.trim()) {
+    const rawIdentifier = (req.body.email || req.body.identifier || '').trim();
+    if (!rawIdentifier) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide your registered college email address.',
+        message: 'Please provide your registered college email address or roll number.',
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
-    const user = await User.findOne({ email: normalizedEmail });
+    let user = null;
+    if (rawIdentifier.includes('@')) {
+      const emailRegex = new RegExp(`^${rawIdentifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+      user = await User.findOne({ email: emailRegex });
+    } else {
+      const rollRegex = new RegExp(`^${rawIdentifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+      const studentProfile = await StudentProfile.findOne({ rollNumber: rollRegex });
+      if (studentProfile) {
+        user = await User.findById(studentProfile.user);
+      }
+    }
 
     // Protect against user enumeration by returning standard neutral message even if user not found
     if (!user) {
       return res.status(200).json({
         success: true,
-        message: 'If an account with this email exists, a password reset link has been dispatched to it.',
+        message: 'If an account with this identifier exists, a password reset link has been dispatched to its registered email.',
       });
     }
 

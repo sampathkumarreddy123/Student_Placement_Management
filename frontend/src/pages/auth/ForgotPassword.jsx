@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   HelpCircle,
   Hash,
+  Send,
 } from 'lucide-react';
 import Input from '../../components/common/Input';
 import Button from '../../components/common/Button';
@@ -40,6 +41,39 @@ const ForgotPassword = () => {
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [emailSent, setEmailSent] = useState(false);
+  const [emailLoading, setEmailLoading] = useState(false);
+  const [emailSentMessage, setEmailSentMessage] = useState('');
+
+  const handleSendResetEmail = async (e) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    setError('');
+    setFieldErrors({});
+
+    if (!identifier.trim()) {
+      setFieldErrors({ identifier: 'Please enter your registered college email or roll number' });
+      return;
+    }
+
+    try {
+      setEmailLoading(true);
+      const res = await authService.forgotPassword(identifier.trim());
+      if (res.success) {
+        setEmailSent(true);
+        setEmailSentMessage(res.message || 'If an account exists, a password reset link has been dispatched.');
+      } else {
+        setError(res.message || 'Failed to dispatch password reset email.');
+      }
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          'Failed to send password reset email. Please try again.'
+      );
+    } finally {
+      setEmailLoading(false);
+    }
+  };
 
   const isQuestionTaken = (q, currentIndex) => {
     return setupQuestions.some(
@@ -340,56 +374,131 @@ const ForgotPassword = () => {
         />
       )}
 
-      {/* STEP 1: Look up Account */}
+      {/* STEP 1: Look up Account & Dispatch Options */}
       {step === 1 && (
         <>
-          <div className="mb-5">
-            <h2 className="text-lg font-bold text-[#172554] tracking-tight">
-              Password Recovery
-            </h2>
-            <p className="text-xs text-[#64748B] mt-0.5">
-              Enter your registered college email address or roll number to retrieve your security questions.
-            </p>
-          </div>
+          {emailSent ? (
+            <div className="text-center py-4">
+              <div className="w-14 h-14 bg-emerald-50 border border-emerald-200 rounded-full flex items-center justify-center mx-auto mb-3 text-emerald-600 shadow-xs">
+                <CheckCircle2 className="w-7 h-7" />
+              </div>
+              <h2 className="text-lg font-bold text-[#172554] tracking-tight">
+                Password Reset Link Sent!
+              </h2>
+              <p className="text-xs text-[#64748B] mt-2 leading-relaxed px-2">
+                We have dispatched an official password reset link to the college email associated with{' '}
+                <strong className="text-[#172554]">{identifier}</strong>.
+              </p>
 
-          <form onSubmit={handleLookup} className="space-y-4" autoComplete="off">
-            <Input
-              label="College Email or Roll Number"
-              id="identifier"
-              name="identifier"
-              placeholder="e.g. 21691A0501 or student@mits.ac.in"
-              icon={Mail}
-              value={identifier}
-              onChange={(e) => {
-                setIdentifier(e.target.value);
-                if (fieldErrors.identifier) setFieldErrors({});
-              }}
-              error={fieldErrors.identifier}
-              required
-              autoComplete="off"
-            />
+              <div className="my-4 p-3 bg-[#F0FDF4] border border-[#BBF7D0] rounded-xl text-left text-xs text-[#166534] space-y-1">
+                <div className="flex items-center gap-1.5 font-bold">
+                  <Mail className="w-4 h-4 text-[#16A34A]" />
+                  <span>Check Your Microsoft Outlook Inbox</span>
+                </div>
+                <p className="text-[11px] text-[#15803D]">
+                  The reset link is valid for <strong>60 minutes</strong> and can only be used once. Click the button inside the email to set a new password.
+                </p>
+              </div>
 
-            <Button
-              type="submit"
-              className="w-full mt-2"
-              isLoading={loading}
-              icon={ShieldCheck}
-            >
-              {loading ? 'Verifying Account...' : 'Continue to Security Questions'}
-            </Button>
-          </form>
+              <div className="space-y-2 mt-4">
+                <Button
+                  type="button"
+                  onClick={() => navigate('/student/login')}
+                  className="w-full bg-[#172554] hover:bg-[#1E3A8A]"
+                >
+                  Back to Sign In
+                </Button>
+                <div className="flex items-center justify-center gap-3 pt-2 text-xs">
+                  <button
+                    type="button"
+                    onClick={handleSendResetEmail}
+                    disabled={emailLoading}
+                    className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline"
+                  >
+                    {emailLoading ? 'Resending Link...' : "Resend Email"}
+                  </button>
+                  <span className="text-[#CBD5E1]">|</span>
+                  <button
+                    type="button"
+                    onClick={() => setEmailSent(false)}
+                    className="font-semibold text-[#64748B] hover:text-[#172554] hover:underline"
+                  >
+                    Change Email / Roll Number
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="mb-5">
+                <h2 className="text-lg font-bold text-[#172554] tracking-tight">
+                  Password Recovery
+                </h2>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Enter your registered college email or roll number to receive a secure password reset link.
+                </p>
+              </div>
 
-          <div className="mt-5 pt-4 border-t border-[#DBEAFE] text-center text-xs">
-            <p className="text-[#64748B]">
-              Remembered your credentials?{' '}
-              <Link
-                to="/student/login"
-                className="font-bold text-[#2563EB] hover:text-[#163A5F] hover:underline"
-              >
-                Sign In
-              </Link>
-            </p>
-          </div>
+              <form onSubmit={handleSendResetEmail} className="space-y-4" autoComplete="off">
+                <Input
+                  label="College Email or Roll Number"
+                  id="identifier"
+                  name="identifier"
+                  placeholder="e.g. 21691A0501 or student@mits.ac.in"
+                  icon={Mail}
+                  value={identifier}
+                  onChange={(e) => {
+                    setIdentifier(e.target.value);
+                    if (fieldErrors.identifier) setFieldErrors({});
+                  }}
+                  error={fieldErrors.identifier}
+                  required
+                  autoComplete="off"
+                />
+
+                <Button
+                  type="submit"
+                  className="w-full mt-2 bg-[#2563EB] hover:bg-[#1D4ED8]"
+                  isLoading={emailLoading}
+                  icon={Send}
+                >
+                  {emailLoading ? 'Sending Reset Link...' : 'Send Password Reset Link to Email'}
+                </Button>
+
+                <div className="relative my-3 text-center">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-[#E2E8F0]" />
+                  </div>
+                  <span className="relative bg-white px-2 text-[11px] text-[#94A3B8] font-medium">
+                    OR RECOVER WITH SECURITY QUESTIONS
+                  </span>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleLookup}
+                  className="w-full border-[#DBEAFE] text-[#172554] hover:bg-[#F8FAFC]"
+                  isLoading={loading}
+                  icon={ShieldCheck}
+                >
+                  {loading ? 'Verifying Account...' : 'Answer Security Questions'}
+                </Button>
+              </form>
+
+              <div className="mt-5 pt-4 border-t border-[#DBEAFE] text-center text-xs">
+                <p className="text-[#64748B]">
+                  Remembered your credentials?{' '}
+                  <Link
+                    to="/student/login"
+                    className="font-bold text-[#2563EB] hover:text-[#163A5F] hover:underline"
+                  >
+                    Sign In
+                  </Link>
+                </p>
+              </div>
+            </>
+          )}
         </>
       )}
 
