@@ -537,6 +537,9 @@ export const sendEmail = async ({ to, subject, text, html, officer = null }) => 
         const data = await res.json();
         console.log(`[Email Service HTTPS] Delivered "${subject}" to ${to} via Brevo API (ID: ${data.messageId})`);
         return { messageId: data.messageId, accepted: [to], response: '250 Delivered via Brevo HTTPS API' };
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        console.warn(`[Email Service Warning] Brevo HTTPS API failed (${res.status}):`, errData.message || res.statusText);
       }
     } catch (brevoErr) {
       console.warn('[Email Service Warning] Brevo HTTPS call failed, falling back to SMTP:', brevoErr.message);

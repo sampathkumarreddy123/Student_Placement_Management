@@ -206,10 +206,13 @@ app.get(['/api/test-email', '/test-email'], async (req, res) => {
   const start = Date.now();
   const targetEmail = req.query.to || '25695a0543@mits.ac.in';
   try {
-    const transporter = await emailService.getTransporter();
-    const verifyStart = Date.now();
-    await transporter.verify();
-    const verifyDuration = Date.now() - verifyStart;
+    let verifyDuration = 0;
+    if (!process.env.BREVO_API_KEY && !process.env.RESEND_API_KEY) {
+      const transporter = await emailService.getTransporter();
+      const verifyStart = Date.now();
+      await transporter.verify();
+      verifyDuration = Date.now() - verifyStart;
+    }
 
     const sendStart = Date.now();
     const info = await emailService.sendApplicationStatusUpdateEmail({
